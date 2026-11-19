@@ -256,6 +256,7 @@ public:
 
 	// install a mouse handler
 	virtual void InstallMouseHandler( Panel *pHandler );	// mouse events will be send to handler panel instead of this panel
+	void SetHandleRightMousePressFromChildren(bool state);
 
 	// drawing state
 	virtual void   SetEnabled(bool state);
@@ -789,6 +790,7 @@ private:
 
 	void InternalPerformLayout();
 	void InternalSetCursor();
+	bool HandleRightMousePress(MouseCode code);
 
 	MESSAGE_FUNC_INT_INT( InternalCursorMoved, "CursorMoved", xpos, ypos );
 	MESSAGE_FUNC( InternalCursorEntered, "CursorEntered" );
@@ -884,6 +886,7 @@ private:
 	bool			m_bIsSilent : 1; // should this panel PostActionSignals?
 	bool			m_bIsConsoleStylePanel : 1;
 	bool			m_bParentNeedsCursorMoveEvents : 1;
+	bool			m_bHandleRightMousePressFromChildren : 1;
 
 	// Sibling pinning
 	char			*_pinToSibling;				// string name of the sibling panel we're pinned to

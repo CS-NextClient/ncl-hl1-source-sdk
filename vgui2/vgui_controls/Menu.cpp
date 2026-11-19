@@ -7,11 +7,19 @@
 
 #include "vgui_controls/pch_vgui_controls.h"
 
+#include <algorithm>
+#include <cwctype>
+
 // memdbgon must be the last include file in a .cpp file
 #include "tier0/memdbgon.h"
 #define MENU_SEPARATOR_HEIGHT 3
 
 using namespace vgui2;
+
+namespace
+{
+	constexpr double kTypeAheadTimeout = 0.5;
+}
 
 //-----------------------------------------------------------------------------
 // Purpose: divider line in a menu
@@ -1457,55 +1465,68 @@ void Menu::OnHotKey(wchar_t unichar)
 	}
 }
 
+const wchar_t* Menu::GetTypeAheadPrefix() const
+{
+	if (m_iNumTypeAheadChars == 0 || Plat_FloatTime() - m_fLastTypeAheadTime >= kTypeAheadTimeout)
+	{
+		return L"";
+	}
+
+	return m_szTypeAheadBuf;
+}
+
+void Menu::ResetTypeAhead()
+{
+	m_iNumTypeAheadChars = 0;
+	m_szTypeAheadBuf[0] = L'\0';
+	m_fLastTypeAheadTime = 0.0;
+}
+
 void Menu::OnTypeAhead(wchar_t unichar)
 {
-	// Don't do anything if the menu is empty since there cannot be a selected item.
-	if ( m_MenuItems.Count() <= 0)
+	if (m_MenuItems.Count() == 0 || std::iswcntrl(unichar))
+	{
 		return;
-
-	// expire the type ahead buffer after 0.5 seconds
-	double tCurrentTime = Plat_FloatTime();
-	if ( (tCurrentTime - m_fLastTypeAheadTime) > 0.5f )
-	{
-		m_iNumTypeAheadChars = 0;
-		m_szTypeAheadBuf[0] = '\0';
-	}
-	m_fLastTypeAheadTime = tCurrentTime;
-
-	// add current character to the type ahead buffer
-	if ( m_iNumTypeAheadChars+1 < TYPEAHEAD_BUFSIZE )
-	{
-		m_szTypeAheadBuf[m_iNumTypeAheadChars++] = unichar;
 	}
 
-	int itemToSelect = m_iCurrentlySelectedItemID;
-	if ( itemToSelect < 0 || itemToSelect >= m_MenuItems.Count())
+	double now = Plat_FloatTime();
+	if (now - m_fLastTypeAheadTime >= kTypeAheadTimeout)
 	{
-		itemToSelect = 0;
+		ResetTypeAhead();
 	}
+	m_fLastTypeAheadTime = now;
 
-	int i = itemToSelect;
+	if (m_iNumTypeAheadChars + 1 >= TYPEAHEAD_BUFSIZE)
+	{
+		return;
+	}
+	m_szTypeAheadBuf[m_iNumTypeAheadChars++] = unichar;
+	m_szTypeAheadBuf[m_iNumTypeAheadChars] = L'\0';
+
+	int first = m_MenuItems.IsValidIndex(m_iCurrentlySelectedItemID) ? m_iCurrentlySelectedItemID : m_MenuItems.Head();
+	int item_to_select = first;
+	int item_id = first;
 	do
 	{
-		wchar_t menuItemName[255];
-		m_MenuItems[i]->GetText(menuItemName, 254);
-
-		// This is supposed to be case insensitive but we don't have a portable case
-		// insensitive wide-character routine.
-		if ( wcsncmp( m_szTypeAheadBuf, menuItemName, m_iNumTypeAheadChars) == 0 )			
+		wchar_t name[TYPEAHEAD_BUFSIZE];
+		m_MenuItems[item_id]->GetText(name, sizeof(name));
+		if (wcslen(name) >= static_cast<size_t>(m_iNumTypeAheadChars)
+			&& std::equal(m_szTypeAheadBuf, m_szTypeAheadBuf + m_iNumTypeAheadChars, name,
+				[](wchar_t a, wchar_t b) { return std::towlower(a) == std::towlower(b); }))
 		{
-			itemToSelect = i;
-			break;			
+			item_to_select = item_id;
+			break;
 		}
 
-		i = (i+1) % m_MenuItems.Count();
-	} while ( i != itemToSelect );
+		item_id = m_MenuItems.Next(item_id);
+		if (item_id == m_MenuItems.InvalidIndex())
+		{
+			item_id = m_MenuItems.Head();
+		}
+	} while (item_id != first);
 
-	if ( itemToSelect >= 0 )
-	{
-		SetCurrentlyHighlightedItem( itemToSelect );
-		InvalidateLayout();
-	}
+	SetCurrentlyHighlightedItem(item_to_select);
+	InvalidateLayout();
 }
 
 //-----------------------------------------------------------------------------
@@ -1839,6 +1860,8 @@ void Menu::SetVisible(bool state)
 {
 	if (state == IsVisible())
 		return;
+
+	ResetTypeAhead();
 
 	if ( state == false )
 	{

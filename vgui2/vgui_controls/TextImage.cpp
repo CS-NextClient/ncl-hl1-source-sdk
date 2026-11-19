@@ -25,6 +25,7 @@
 #include <vgui_controls/TextImage.h>
 #include <vgui_controls/Controls.h>
 
+#include <tier1/strtools.h>
 #include "tier0/dbg.h"
 // memdbgon must be the last include file in a .cpp file!!!
 #include <tier0/memdbgon.h>
@@ -292,7 +293,12 @@ void TextImage::GetText(char *buffer, int bufferSize)
 //-----------------------------------------------------------------------------
 void TextImage::GetText(wchar_t *buffer, int bufLenInBytes)
 {
-	wcsncpy(buffer, _utext, bufLenInBytes / sizeof(wchar_t));
+	if (bufLenInBytes < static_cast<int>(sizeof(*buffer)))
+	{
+		return;
+	}
+
+	V_wcsncpy(buffer, _utext, bufLenInBytes);
 
 	if ( m_bAllCaps )
 	{

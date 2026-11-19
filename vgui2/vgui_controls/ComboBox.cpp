@@ -552,7 +552,7 @@ void ComboBox::OnSetText(const wchar_t *newtext)
 	}
 
 	wchar_t wbuf[255];
-	GetText(wbuf, 254);
+	GetText(wbuf, sizeof(wbuf));
 	
 	if ( wcscmp(wbuf, text) )
 	{
@@ -666,12 +666,12 @@ void ComboBox::DoClick()
 	int itemToSelect = -1;
 	int i;
 	wchar_t comboBoxContents[255];
-	GetText(comboBoxContents, 255);
+	GetText(comboBoxContents, sizeof(comboBoxContents));
 	for ( i = 0 ; i < m_pDropDown->GetItemCount() ; i++ )
 	{
 		wchar_t menuItemName[255];
 		int menuID = m_pDropDown->GetMenuID(i);
-		m_pDropDown->GetMenuItem(menuID)->GetText(menuItemName, 255);
+		m_pDropDown->GetMenuItem(menuID)->GetText(menuItemName, sizeof(menuItemName));
 		if (!wcscmp(menuItemName, comboBoxContents))
 		{
 			itemToSelect = i;
@@ -952,6 +952,13 @@ void ComboBox::OnKeyTyped(wchar_t unichar)
 		return;
 	}
 
+	// The combo box can still receive queued input in the frame that opens its menu.
+	if (m_pDropDown->IsVisible() && m_pDropDown->GetTypeAheadMode() == Menu::TYPE_AHEAD_MODE)
+	{
+		m_pDropDown->OnKeyTyped(unichar);
+		return;
+	}
+
 	int itemSelected = m_pDropDown->GetCurrentlyHighlightedItem();
 	m_pDropDown->OnKeyTyped(unichar);
 	int itemToSelect = m_pDropDown->GetCurrentlyHighlightedItem();
@@ -974,7 +981,7 @@ void ComboBox::SelectMenuItem(int itemToSelect)
 		wchar_t menuItemName[255];
 
 		int menuID = m_pDropDown->GetMenuID(itemToSelect);
-		m_pDropDown->GetMenuItem(menuID)->GetText(menuItemName, 254);
+		m_pDropDown->GetMenuItem(menuID)->GetText(menuItemName, sizeof(menuItemName));
 		OnSetText(menuItemName);
 		SelectAllText(false);		
 	}
@@ -991,11 +998,11 @@ void ComboBox::MoveAlongMenuItemList(int direction)
 	int i;
 
 	wchar_t comboBoxContents[255];
-	GetText(comboBoxContents, 254);
+	GetText(comboBoxContents, sizeof(comboBoxContents));
 	for ( i = 0 ; i < m_pDropDown->GetItemCount() ; i++ )
 	{
 		int menuID = m_pDropDown->GetMenuID(i);
-		m_pDropDown->GetMenuItem(menuID)->GetText(menuItemName, 254);
+		m_pDropDown->GetMenuItem(menuID)->GetText(menuItemName, sizeof(menuItemName));
 
 		if ( !wcscmp(menuItemName, comboBoxContents) )
 		{

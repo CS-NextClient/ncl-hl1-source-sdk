@@ -705,6 +705,7 @@ void Panel::Init( int x, int y, int wide, int tall )
 	m_iScheme = VGui_GetDefaultScheme();
 	m_bIsSilent = false;
 	m_bParentNeedsCursorMoveEvents = false;
+	m_bHandleRightMousePressFromChildren = false;
 
 	_buildModeFlags = 0; // not editable or deletable in buildmode dialog by default
 
@@ -1893,6 +1894,32 @@ bool Panel::ShouldHandleInputMessage()
 	return ::ShouldHandleInputMessage( GetVPanel() );
 }
 
+void Panel::SetHandleRightMousePressFromChildren(bool state)
+{
+	m_bHandleRightMousePressFromChildren = state;
+}
+
+bool Panel::HandleRightMousePress(MouseCode code)
+{
+	if (code != MOUSE_RIGHT)
+	{
+		return false;
+	}
+
+	for (Panel* panel = this; panel; panel = panel->GetParent())
+	{
+		if (panel->m_bHandleRightMousePressFromChildren
+			&& panel->IsCursorOver()
+			&& panel->ShouldHandleInputMessage())
+		{
+			panel->OnMousePressed(code);
+			return true;
+		}
+	}
+
+	return false;
+}
+
 void Panel::InternalMousePressed(int code)
 {
 	long curtime = system()->GetTimeMillis();
@@ -1952,6 +1979,11 @@ void Panel::InternalMousePressed(int code)
 	}
 #endif
 
+	if (HandleRightMousePress(static_cast<MouseCode>(code)))
+	{
+		return;
+	}
+
 	Panel *pMouseHandler = m_hMouseEventHandler.Get();
 	if ( pMouseHandler )
 	{
@@ -1988,6 +2020,11 @@ void Panel::InternalMouseDoublePressed(int code)
 		{
 			return;
 		}
+	}
+
+	if (HandleRightMousePress(static_cast<MouseCode>(code)))
+	{
+		return;
 	}
 
 	Panel *pMouseHandler = m_hMouseEventHandler.Get();

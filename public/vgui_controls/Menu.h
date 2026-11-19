@@ -200,6 +200,8 @@ public:
 	};
 	virtual void SetTypeAheadMode(MenuTypeAheadMode mode);
 	virtual int GetTypeAheadMode();
+	const wchar_t* GetTypeAheadPrefix() const;
+	void ResetTypeAhead();
 
 	// Hotkey handling
 	virtual void OnKeyTyped(wchar_t unichar);
